@@ -11,6 +11,7 @@ use Throwable;
  * Claude (custom connectors) can manage posts from a chat.
  *
  * URL to give the chat app:  https://YOUR-SITE/mcp/<AUTOPOST_API_TOKEN>
+ *   or https://YOUR-SITE/mcp with API Key / Bearer token = AUTOPOST_API_TOKEN
  * Transport: Streamable HTTP, stateless, JSON responses (POST only).
  */
 class McpController extends BaseController
@@ -79,6 +80,12 @@ class McpController extends BaseController
     public function handle(string $token = '')
     {
         $secret = AutoPostService::setting('AUTOPOST_API_TOKEN');
+
+        // Token in the URL (/mcp/<token>) or as "Authorization: Bearer <token>" (the API Key field in Grok/Claude).
+        if ($token === '' && preg_match('/^Bearer\s+(.+)$/i', $this->request->getHeaderLine('Authorization'), $m)) {
+            $token = trim($m[1]);
+        }
+
         if (strlen($secret) < 24 || $token === '' || !hash_equals($secret, $token)) {
             return $this->response->setStatusCode(404)->setJSON(['error' => 'Not found.']);
         }

@@ -88,6 +88,7 @@ class Filters extends BaseFilters
                     'webhook/nowpayments',
                     'api/posts',
                     'api/posts/generate',
+                    'mcp',
                     'mcp/*',
                 ]
             ]
