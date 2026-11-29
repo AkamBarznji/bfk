@@ -45,6 +45,12 @@ Options -Indexes
 ServerSignature Off
 # Disable server signature end
 
+# Block hidden files such as .gitignore and .git (keep .well-known for SSL).
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteRule (^|/)\.(?!well-known/) - [F,L]
+</IfModule>
+
 <Files .env>
     <IfModule mod_authz_core.c>
         Require all denied
