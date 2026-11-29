@@ -9,7 +9,7 @@ use Exception;
  * Class AIWriter
  *
  * A unified library to handle content generation using advanced AI models.
- * Supports OpenAI (ChatGPT) and Google Gemini APIs, enforcing structured
+ * Supports OpenAI (ChatGPT), Google Gemini and xAI Grok APIs, enforcing structured
  * JSON outputs optimized for CMS usage (Title, Summary, Keywords, Content).
  */
 class AIWriter
@@ -26,6 +26,7 @@ class AIWriter
     // API Endpoints
     private const URL_OPENAI = 'https://api.openai.com/v1/chat/completions';
     private const URL_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/';
+    private const URL_GROK = 'https://api.x.ai/v1/chat/completions'; // OpenAI-compatible
 
     /**
      * Defined models with their readable names categorized by provider
@@ -39,6 +40,11 @@ class AIWriter
             'gpt-5.2'      => 'GPT-5.2 (Legacy Pro)',
             'gpt-4.1'      => 'GPT-4.1 (Legacy Stable)',
             'gpt-4.1-mini' => 'GPT-4.1 Mini (Legacy Budget)'
+        ],
+        'grok'    => [
+            'grok-4.7' => 'Grok 4.7 (Latest)',
+            'grok-4.6' => 'Grok 4.6',
+            'grok-4.5' => 'Grok 4.5'
         ],
         'gemini'  => [
             'gemini-3.1-pro-preview'        => 'Gemini 3.1 Pro (Best)',
@@ -96,6 +102,9 @@ class AIWriter
         if ($this->provider === 'gemini') {
             $this->apiKey = trim($settings->gemini_api_key ?? '');
             $this->model = $settings->gemini_model ?? 'gemini-2.5-flash-lite';
+        } elseif ($this->provider === 'grok') {
+            $this->apiKey = trim($settings->grok_api_key ?? '');
+            $this->model = $settings->grok_model ?? 'grok-4.7';
         } else {
             $this->apiKey = trim($settings->chatgpt_api_key ?? '');
             $this->model = $settings->chatgpt_model ?? 'gpt-4.1-mini';
@@ -124,6 +133,10 @@ class AIWriter
 
             if ($this->provider === 'gemini') {
                 return $this->runGemini($prompt);
+            }
+
+            if ($this->provider === 'grok') {
+                return $this->runGrok($prompt);
             }
 
             return $this->runChatGPT($prompt);
@@ -243,6 +256,32 @@ PROMPT;
     }
 
     /**
+     * Executes the request against the xAI Grok API (OpenAI-compatible format)
+     *
+     * @param string $prompt The formatted system and user prompt.
+     * @return array The standardized response array from the API.
+     */
+    private function runGrok(string $prompt): array
+    {
+        $payload = [
+            'model'           => $this->model,
+            'messages'        => [
+                ['role' => 'system', 'content' => 'You are a JSON generator.'],
+                ['role' => 'user', 'content' => $prompt]
+            ],
+            'temperature'     => 0.7,
+            'response_format' => ['type' => 'json_object']
+        ];
+
+        $headers = [
+            'Authorization: Bearer ' . $this->apiKey,
+            'Content-Type: application/json',
+        ];
+
+        return $this->sendRequest(self::URL_GROK, $payload, $headers);
+    }
+
+    /**
      * Executes the request against the Google Gemini API
      *
      * @param string $prompt The formatted prompt.
@@ -308,7 +347,10 @@ PROMPT;
 
         // API Error Handling (HTTP != 200)
         if ($httpCode !== 200) {
-            $msg = $result['error']['message'] ?? 'Unknown API Error';
+            // OpenAI/Gemini: error.message; xAI Grok: error is a plain string
+            $msg = $result['error']['message']
+                ?? (is_string($result['error'] ?? null) ? $result['error'] : null)
+                ?? 'Unknown API Error';
             return ['status' => 'error', 'message' => "API Error ($httpCode): $msg"];
         }
 

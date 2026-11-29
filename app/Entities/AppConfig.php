@@ -201,8 +201,10 @@ class AppConfig extends Entity
             'provider'        => $formData['provider'] ?? 'chatgpt',
             'chatgpt_api_key' => trim($formData['chatgpt_api_key'] ?? ''),
             'gemini_api_key'  => trim($formData['gemini_api_key'] ?? ''),
+            'grok_api_key'    => trim($formData['grok_api_key'] ?? ''),
             'chatgpt_model'   => $formData['chatgpt_model'] ?? 'gpt-5-nano',
             'gemini_model'    => $formData['gemini_model'] ?? 'gemini-3-pro-preview',
+            'grok_model'      => $formData['grok_model'] ?? 'grok-4.7',
         ];
 
         $this->ai_writer = $data;

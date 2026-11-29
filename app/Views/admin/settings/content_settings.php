@@ -339,6 +339,7 @@ $aiProvider = $config->ai_writer->provider ?? 'chatgpt';
                                 <option></option>
                                 <option value="chatgpt" <?= $aiProvider == 'chatgpt' ? 'selected' : ''; ?>>ChatGPT (OpenAI)</option>
                                 <option value="gemini" <?= $aiProvider == 'gemini' ? 'selected' : ''; ?>>Gemini (Google)</option>
+                                <option value="grok" <?= $aiProvider == 'grok' ? 'selected' : ''; ?>>Grok (xAI)</option>
                             </select>
                         </div>
                     </div>
@@ -353,6 +354,12 @@ $aiProvider = $config->ai_writer->provider ?? 'chatgpt';
                         <li class="nav-item m-1">
                             <a class="nav-link btn bg-gray-100  <?= $aiProvider === 'gemini' ? 'active' : ''; ?>" data-bs-toggle="pill" href="#tab_gemini">
                                 <span class="fw-bold">Gemini (Google)</span>
+                            </a>
+                        </li>
+
+                        <li class="nav-item m-1">
+                            <a class="nav-link btn bg-gray-100  <?= $aiProvider === 'grok' ? 'active' : ''; ?>" data-bs-toggle="pill" href="#tab_grok">
+                                <span class="fw-bold">Grok (xAI)</span>
                             </a>
                         </li>
                     </ul>
@@ -398,6 +405,27 @@ $aiProvider = $config->ai_writer->provider ?? 'chatgpt';
                             </div>
                         </div>
 
+
+                        <div class="tab-pane fade <?= ($aiProvider === 'grok') ? 'show active' : ''; ?>" id="tab_grok" role="tabpanel">
+                            <div class="mb-6 fv-row">
+                                <label class="required form-label"><?= trans("api_key"); ?></label>
+                                <input type="text" name="grok_api_key" class="form-control" placeholder="xai-..." value="<?= esc($aiConfig->grok_api_key ?? ''); ?>">
+                                <div class="form-text">console.x.ai &rarr; API Keys</div>
+                            </div>
+
+                            <div class="mb-6 fv-row">
+                                <label class="form-label"><?= trans("model"); ?></label>
+                                <select name="grok_model" class="form-select">
+                                    <?php if (!empty($aiWriter->models['grok'])): ?>
+                                        <?php foreach ($aiWriter->models['grok'] as $key => $name): ?>
+                                            <option value="<?= esc($key); ?>" <?= ($aiConfig->grok_model ?? 'grok-4.7') == $key ? 'selected' : ''; ?>>
+                                                <?= esc($name); ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </select>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="d-flex justify-content-end gap-2">

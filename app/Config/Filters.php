@@ -86,6 +86,8 @@ class Filters extends BaseFilters
                     'webhook/mercadopago',
                     'webhook/paytabs',
                     'webhook/nowpayments',
+                    'api/posts',
+                    'api/posts/generate',
                 ]
             ]
             // 'invalidchars',

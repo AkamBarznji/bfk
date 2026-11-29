@@ -32,6 +32,14 @@ $routes->group('service', function ($routes) {
     // Cron
     $routes->get('cron/main', 'CronController::run');
     $routes->get('cron/subscription', 'CronController::run/subscription');
+    $routes->get('cron/autopost', 'ApiController::cronAutoPost');
+});
+
+// Posting API (Bearer token from AUTOPOST_API_TOKEN in .env)
+$routes->group('api', function ($routes) {
+    $routes->get('categories', 'ApiController::categories');
+    $routes->post('posts', 'ApiController::createPost');
+    $routes->post('posts/generate', 'ApiController::generatePost');
 });
 
 // Payment Webhook
