@@ -42,6 +42,9 @@ $routes->group('api', function ($routes) {
     $routes->post('posts/generate', 'ApiController::generatePost');
 });
 
+// MCP connector for Grok / Claude: https://SITE/mcp/<AUTOPOST_API_TOKEN>
+$routes->match(['GET', 'POST', 'DELETE'], 'mcp/(:segment)', 'McpController::handle/$1');
+
 // Payment Webhook
 $routes->group('webhook', function ($routes) {
     $routes->post('paypal', 'WebhookController::paypal');

@@ -170,6 +170,109 @@ class AutoPostService
         ]);
     }
 
+    /** Recent posts, newest first. $status: all | draft | publish */
+    public function listPosts(int $limit = 10, string $status = 'all'): array
+    {
+        $limit = max(1, min(50, $limit));
+        $builder = db_connect()->table('posts')
+            ->select('id, title, slug, status, category_id, created_at')
+            ->orderBy('id', 'DESC')
+            ->limit($limit);
+
+        if ($status === 'draft') {
+            $builder->where('status', 0);
+        } elseif ($status === 'publish') {
+            $builder->where('status', 1);
+        }
+
+        $rows = [];
+        foreach ($builder->get()->getResult() as $row) {
+            $rows[] = [
+                'id'          => (int)$row->id,
+                'title'       => $row->title,
+                'status'      => (int)$row->status === 1 ? 'publish' : 'draft',
+                'category_id' => (int)$row->category_id,
+                'url'         => generatePostUrl($row, base_url()),
+                'created_at'  => $row->created_at,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Update an existing post. Only the given fields change.
+     * Accepts: title, content, summary, category_id, image_url, status (draft|publish), tags.
+     */
+    public function updatePost(int $id, array $data): array
+    {
+        $post = $this->postModel->find($id);
+        if (!$post) {
+            throw new InvalidArgumentException("Post #$id was not found.");
+        }
+
+        $changes = [];
+
+        if (isset($data['title'])) {
+            $title = trim(strip_tags((string)$data['title']));
+            if (mb_strlen($title) < 3 || mb_strlen($title) > 500) {
+                throw new InvalidArgumentException('title must be 3-500 characters.');
+            }
+            $changes['title'] = $title;
+        }
+        if (isset($data['content'])) {
+            $content = $this->cleanHtml((string)$data['content']);
+            if (mb_strlen(strip_tags($content)) < 20) {
+                throw new InvalidArgumentException('content must have at least 20 characters of text.');
+            }
+            $changes['content'] = $content;
+        }
+        if (isset($data['summary'])) {
+            $changes['summary'] = mb_substr(trim(strip_tags((string)$data['summary'])), 0, 1000);
+        }
+        if (isset($data['category_id'])) {
+            $categoryId = (int)$data['category_id'];
+            if (!db_connect()->table('categories')->where('id', $categoryId)->countAllResults()) {
+                throw new InvalidArgumentException('category_id does not exist.');
+            }
+            $changes['category_id'] = $categoryId;
+        }
+        if (isset($data['image_url'])) {
+            $imageUrl = trim((string)$data['image_url']);
+            if ($imageUrl !== '' && !preg_match('#^https?://#i', $imageUrl)) {
+                throw new InvalidArgumentException('image_url must start with http:// or https://');
+            }
+            $changes['image_url'] = $imageUrl;
+        }
+        if (isset($data['status'])) {
+            $status = strtolower((string)$data['status']);
+            if (!in_array($status, ['draft', 'publish'], true)) {
+                throw new InvalidArgumentException('status must be "draft" or "publish".');
+            }
+            $changes['status'] = $status === 'publish' ? 1 : 0;
+        }
+
+        if ($changes) {
+            $changes['updated_at'] = dateTimeNow();
+            db_connect()->table('posts')->where('id', $id)->update($changes);
+        }
+
+        if (isset($data['tags'])) {
+            $tags = is_array($data['tags']) ? implode(',', $data['tags']) : (string)$data['tags'];
+            model('TagModel')->syncTagsForPost($this->postModel->find($id), $tags);
+        }
+
+        $saved = $this->postModel->find($id);
+
+        return [
+            'id'      => $id,
+            'title'   => $saved->title,
+            'status'  => (int)$saved->status === 1 ? 'publish' : 'draft',
+            'url'     => generatePostUrl($saved, base_url()),
+            'changed' => array_values(array_diff(array_keys($changes), ['updated_at'])),
+        ];
+    }
+
     /** Pick the next topic for the cron job, rotating through AUTOPOST_TOPICS. */
     public function nextTopic(): ?string
     {
