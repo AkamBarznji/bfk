@@ -233,7 +233,7 @@ class WebhookController extends BaseController
             return $this->response->setStatusCode(403)->setBody('Forbidden');
         }
 
-        $stripeLibrary = new \App\Libraries\Stripe($stripeConfig, $this->settings->application_name ?? 'Varient');
+        $stripeLibrary = new \App\Libraries\Stripe($stripeConfig, $this->settings->application_name ?? 'Kurdish Council');
 
         // Verify cryptographic signature to prevent spoofing and replay attacks
         $event = $stripeLibrary->verifyWebhookSignature($rawBody, $sigHeader);
@@ -524,7 +524,7 @@ class WebhookController extends BaseController
             }
 
             // Delegate processing to the PaymentProcessorService
-            $result = $this->paymentProcessorService->processIyzicoPayment($order, $token, $this->settings->application_name ?? 'Varient');
+            $result = $this->paymentProcessorService->processIyzicoPayment($order, $token, $this->settings->application_name ?? 'Kurdish Council');
 
             if (!$result['success']) {
                 log_message('critical', "[Iyzico Webhook] Order processing FAILED. Token: {$token}. Error: " . $result['message']);
@@ -633,7 +633,7 @@ class WebhookController extends BaseController
                 return $this->response->setStatusCode(403)->setBody('Forbidden');
             }
 
-            $paytabsLibrary = new \App\Libraries\PayTabs($paytabsConfig, $this->settings->application_name ?? 'Varient');
+            $paytabsLibrary = new \App\Libraries\PayTabs($paytabsConfig, $this->settings->application_name ?? 'Kurdish Council');
 
             // Verify cryptographic signature to prevent spoofing
             if (!$paytabsLibrary->verifyWebhookSignature($rawBody, $signature)) {
@@ -670,7 +670,7 @@ class WebhookController extends BaseController
             }
 
             // Delegate processing to our robust PaymentProcessorService
-            $result = $this->paymentProcessorService->processPaytabsPayment($order, $tranRef, $this->settings->application_name ?? 'Varient');
+            $result = $this->paymentProcessorService->processPaytabsPayment($order, $tranRef, $this->settings->application_name ?? 'Kurdish Council');
 
             if (!$result['success']) {
                 log_message('critical', "[PayTabs Webhook] Order processing FAILED. tran_ref: {$tranRef}. Error: " . $result['message']);

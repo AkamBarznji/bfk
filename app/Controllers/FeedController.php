@@ -153,7 +153,7 @@ class FeedController extends BaseController
 
         $appName = !empty($settings->application_name)
             ? $settings->application_name
-            : ($settings->site_title ?? 'Varient');
+            : ($settings->site_title ?? 'Kurdish Council');
 
         $themeColor = $settings->theme_color ?? '#FFFFFF';
         $backgroundColor = $settings->background_color ?? '#FFFFFF';
@@ -162,7 +162,7 @@ class FeedController extends BaseController
             'dir'              => $language->text_direction == 'rtl' ? 'rtl' : 'ltr',
             'name'             => $appName,
             'description'      => $settings->site_description ?? '',
-            'short_name'       => $settings->application_name ?? 'Varient',
+            'short_name'       => $settings->application_name ?? 'Kurdish Council',
             'icons'            => [
                 ['src' => getAppIcon(144), 'sizes' => '144x144', 'type' => 'image/png', 'purpose' => 'any'],
                 ['src' => getAppIcon(192), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],

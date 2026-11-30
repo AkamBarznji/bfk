@@ -27,7 +27,7 @@ class PayTabs
      * @param string $appName Application name for descriptions
      * @throws InvalidArgumentException
      */
-    public function __construct(object $config, string $appName = 'Varient')
+    public function __construct(object $config, string $appName = 'Kurdish Council')
     {
         // In our database, public_key acts as Profile ID and secret_key as Server Key
         if (empty($config->public_key) || empty($config->secret_key)) {

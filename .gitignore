@@ -1,4 +1,4 @@
-# Written by the Varient installer on the server: database password,
+# Written by the installer on the server: database password,
 # site URL, purchase code and licence key. Never commit these.
 .env
 app/Config/Database.php

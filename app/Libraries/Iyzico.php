@@ -43,7 +43,7 @@ class Iyzico
      * @param string $appName Application name for basket item descriptions.
      * @throws InvalidArgumentException
      */
-    public function __construct(object $config, string $appName = 'Varient')
+    public function __construct(object $config, string $appName = 'Kurdish Council')
     {
         if (empty($config->public_key) || empty($config->secret_key)) {
             throw new InvalidArgumentException('Iyzico Public Key and Secret Key are required.');

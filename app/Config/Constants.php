@@ -94,7 +94,7 @@ defined('EXIT__AUTO_MAX')      || define('EXIT__AUTO_MAX', 125);    // highest a
 | Current application version number.
 | Update this value with each major or minor release.
 */
-defined('VARIENT_VERSION')                          || define('VARIENT_VERSION', '3.1.1');
+defined('APP_VERSION')                              || define('APP_VERSION', '3.1.1');
 
 /*
 |--------------------------------------------------------------------------

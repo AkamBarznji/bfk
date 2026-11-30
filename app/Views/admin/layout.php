@@ -215,9 +215,6 @@
                         <div class="text-gray-900 order-2 order-md-1">
                             <span class="text-gray-500 fw-semibold me-1"><?= esc($baseSettings->copyright); ?></span>
                         </div>
-                        <div class="text-gray-900 order-2 order-md-1">
-                            <span class="text-gray-500 fw-semibold me-1"><?= trans("version"); ?>&nbsp;<?= VARIENT_VERSION; ?></span>
-                        </div>
                     </div>
                 </div>
             </div>

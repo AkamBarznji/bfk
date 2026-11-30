@@ -45,7 +45,7 @@ class Stripe
      * @param object $config Gateway configuration object containing secret_key and webhook_secret.
      * @param string $appName Name of the application for display purposes on Stripe Checkout.
      */
-    public function __construct(object $config, string $appName = 'Varient')
+    public function __construct(object $config, string $appName = 'Kurdish Council')
     {
         $this->secretKey = $config->secret_key ?? '';
         $this->webhookSecret = trim($config->webhook_id ?? $config->webhook_secret ?? '');
