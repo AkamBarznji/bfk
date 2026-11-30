@@ -9,7 +9,7 @@ use Exception;
  * Class AIWriter
  *
  * A unified library to handle content generation using advanced AI models.
- * Supports OpenAI (ChatGPT), Google Gemini and xAI Grok APIs, enforcing structured
+ * Supports OpenAI (ChatGPT), Google Gemini, xAI Grok and Anthropic Claude APIs, enforcing structured
  * JSON outputs optimized for CMS usage (Title, Summary, Keywords, Content).
  */
 class AIWriter
@@ -27,6 +27,7 @@ class AIWriter
     private const URL_OPENAI = 'https://api.openai.com/v1/chat/completions';
     private const URL_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/';
     private const URL_GROK = 'https://api.x.ai/v1/chat/completions'; // OpenAI-compatible
+    private const URL_CLAUDE = 'https://api.anthropic.com/v1/messages';
 
     /**
      * Defined models with their readable names categorized by provider
@@ -40,6 +41,11 @@ class AIWriter
             'gpt-5.2'      => 'GPT-5.2 (Legacy Pro)',
             'gpt-4.1'      => 'GPT-4.1 (Legacy Stable)',
             'gpt-4.1-mini' => 'GPT-4.1 Mini (Legacy Budget)'
+        ],
+        'claude'  => [
+            'claude-opus-5-5'   => 'Claude Opus 5.5 (Best)',
+            'claude-sonnet-5-5' => 'Claude Sonnet 5.5 (Fast)',
+            'claude-haiku-5-5'  => 'Claude Haiku 5.5 (Budget)'
         ],
         'grok'    => [
             'grok-4.7' => 'Grok 4.7 (Latest)',
@@ -102,6 +108,9 @@ class AIWriter
         if ($this->provider === 'gemini') {
             $this->apiKey = trim($settings->gemini_api_key ?? '');
             $this->model = $settings->gemini_model ?? 'gemini-2.5-flash-lite';
+        } elseif ($this->provider === 'claude') {
+            $this->apiKey = trim($settings->claude_api_key ?? '');
+            $this->model = $settings->claude_model ?? 'claude-opus-5-5';
         } elseif ($this->provider === 'grok') {
             $this->apiKey = trim($settings->grok_api_key ?? '');
             $this->model = $settings->grok_model ?? 'grok-4.7';
@@ -137,6 +146,10 @@ class AIWriter
 
             if ($this->provider === 'grok') {
                 return $this->runGrok($prompt);
+            }
+
+            if ($this->provider === 'claude') {
+                return $this->runClaude($prompt, ($options->generateType ?? 'content_only') !== 'content_only');
             }
 
             return $this->runChatGPT($prompt);
@@ -256,6 +269,63 @@ PROMPT;
     }
 
     /**
+     * Executes the request against the Anthropic Claude Messages API.
+     *
+     * Uses structured outputs (output_config.format = json_schema) so the reply text is
+     * always valid JSON, and server-side refusal fallbacks so a declined request is
+     * retried on a fallback model instead of failing.
+     *
+     * @param string $prompt The formatted prompt.
+     * @param bool $withSeo Whether title/summary/keywords are requested.
+     * @return array The standardized response array from the API.
+     */
+    private function runClaude(string $prompt, bool $withSeo): array
+    {
+        $properties = ['content' => ['type' => 'string']];
+        $required = ['content'];
+        if ($withSeo) {
+            $properties = [
+                'title'    => ['type' => 'string'],
+                'summary'  => ['type' => 'string'],
+                'keywords' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'content'  => ['type' => 'string'],
+            ];
+            $required = ['title', 'summary', 'keywords', 'content'];
+        }
+
+        $payload = [
+            'model'         => $this->model,
+            'max_tokens'    => 16000,
+            'messages'      => [['role' => 'user', 'content' => $prompt]],
+            'output_config' => [
+                'format' => [
+                    'type'   => 'json_schema',
+                    'schema' => [
+                        'type'                 => 'object',
+                        'properties'           => $properties,
+                        'required'             => $required,
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            // Server-side refusal fallback (beta); Haiku has no server-side fallback.
+        ];
+
+        $headers = [
+            'x-api-key: ' . $this->apiKey,
+            'anthropic-version: 2026-10-21',
+            'Content-Type: application/json',
+        ];
+
+        if ($this->model !== 'claude-haiku-5-5') {
+            $payload['fallbacks'] = 'default';
+            $headers[] = 'anthropic-beta: server-side-fallback-2026-07-01';
+        }
+
+        return $this->sendRequest(self::URL_CLAUDE, $payload, $headers, 180);
+    }
+
+    /**
      * Executes the request against the xAI Grok API (OpenAI-compatible format)
      *
      * @param string $prompt The formatted system and user prompt.
@@ -314,7 +384,7 @@ PROMPT;
      * @param array $headers The HTTP headers.
      * @return array Returns the decoded response or an error array.
      */
-    private function sendRequest(string $url, array $data, array $headers): array
+    private function sendRequest(string $url, array $data, array $headers, int $timeout = 60): array
     {
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
@@ -324,7 +394,7 @@ PROMPT;
         curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
 
         // Timeout settings to prevent hanging processes
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
         curl_setopt($ch, CURLOPT_USERAGENT, 'AIWriter/2.1');
 
@@ -367,7 +437,19 @@ PROMPT;
     {
         $rawContent = '';
 
-        if ($this->provider === 'gemini') {
+        if ($this->provider === 'claude') {
+            // Claude: a declined request reports stop_reason "refusal"; content blocks may
+            // include thinking blocks before the text block, so read text blocks only.
+            if (($result['stop_reason'] ?? '') === 'refusal') {
+                $why = $result['stop_details']['explanation'] ?? 'The model declined this topic.';
+                return ['status' => 'error', 'message' => 'Claude declined the request: ' . $why];
+            }
+            foreach ($result['content'] ?? [] as $block) {
+                if (($block['type'] ?? '') === 'text') {
+                    $rawContent .= $block['text'] ?? '';
+                }
+            }
+        } elseif ($this->provider === 'gemini') {
             // Robust Gemini path extraction (handles text or inlineData)
             $rawContent = $result['candidates'][0]['content']['parts'][0]['text']
                 ?? $result['candidates'][0]['content']['text']

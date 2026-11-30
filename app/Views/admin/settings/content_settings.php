@@ -340,6 +340,7 @@ $aiProvider = $config->ai_writer->provider ?? 'chatgpt';
                                 <option value="chatgpt" <?= $aiProvider == 'chatgpt' ? 'selected' : ''; ?>>ChatGPT (OpenAI)</option>
                                 <option value="gemini" <?= $aiProvider == 'gemini' ? 'selected' : ''; ?>>Gemini (Google)</option>
                                 <option value="grok" <?= $aiProvider == 'grok' ? 'selected' : ''; ?>>Grok (xAI)</option>
+                                <option value="claude" <?= $aiProvider == 'claude' ? 'selected' : ''; ?>>Claude (Anthropic)</option>
                             </select>
                         </div>
                     </div>
@@ -360,6 +361,12 @@ $aiProvider = $config->ai_writer->provider ?? 'chatgpt';
                         <li class="nav-item m-1">
                             <a class="nav-link btn bg-gray-100  <?= $aiProvider === 'grok' ? 'active' : ''; ?>" data-bs-toggle="pill" href="#tab_grok">
                                 <span class="fw-bold">Grok (xAI)</span>
+                            </a>
+                        </li>
+
+                        <li class="nav-item m-1">
+                            <a class="nav-link btn bg-gray-100  <?= $aiProvider === 'claude' ? 'active' : ''; ?>" data-bs-toggle="pill" href="#tab_claude">
+                                <span class="fw-bold">Claude (Anthropic)</span>
                             </a>
                         </li>
                     </ul>
@@ -405,6 +412,27 @@ $aiProvider = $config->ai_writer->provider ?? 'chatgpt';
                             </div>
                         </div>
 
+
+                        <div class="tab-pane fade <?= ($aiProvider === 'claude') ? 'show active' : ''; ?>" id="tab_claude" role="tabpanel">
+                            <div class="mb-6 fv-row">
+                                <label class="required form-label"><?= trans("api_key"); ?></label>
+                                <input type="text" name="claude_api_key" class="form-control" placeholder="sk-ant-..." value="<?= esc($aiConfig->claude_api_key ?? ''); ?>">
+                                <div class="form-text">platform.claude.com &rarr; API Keys</div>
+                            </div>
+
+                            <div class="mb-6 fv-row">
+                                <label class="form-label"><?= trans("model"); ?></label>
+                                <select name="claude_model" class="form-select">
+                                    <?php if (!empty($aiWriter->models['claude'])): ?>
+                                        <?php foreach ($aiWriter->models['claude'] as $key => $name): ?>
+                                            <option value="<?= esc($key); ?>" <?= ($aiConfig->claude_model ?? 'claude-opus-5-5') == $key ? 'selected' : ''; ?>>
+                                                <?= esc($name); ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </select>
+                            </div>
+                        </div>
 
                         <div class="tab-pane fade <?= ($aiProvider === 'grok') ? 'show active' : ''; ?>" id="tab_grok" role="tabpanel">
                             <div class="mb-6 fv-row">
@@ -490,5 +518,22 @@ $aiProvider = $config->ai_writer->provider ?? 'chatgpt';
     });
 
 </script>
+<script>
+    (function () {
+        function showProviderTab(value) {
+            var link = document.querySelector('a[href="#tab_' + value + '"]');
+            if (link && window.bootstrap && bootstrap.Tab) {
+                bootstrap.Tab.getOrCreateInstance(link).show();
+            }
+        }
+        var select = document.querySelector('select[name="provider"]');
+        if (!select) return;
+        select.addEventListener('change', function () { showProviderTab(this.value); });
+        if (window.jQuery) {
+            jQuery(select).on('change select2:select', function () { showProviderTab(this.value); });
+        }
+    })();
+</script>
+
 <?= $this->endSection(); ?>
 
