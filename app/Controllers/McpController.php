@@ -29,6 +29,21 @@ class McpController extends BaseController
                 'inputSchema' => ['type' => 'object', 'properties' => new \stdClass()],
             ],
             [
+                'name'        => 'create_category',
+                'description' => 'Create a category, or a subcategory when parent_id is given. If a category with the same name already exists under the same parent and language, the existing one is returned instead of a duplicate. Call list_categories first to find parent IDs.',
+                'inputSchema' => ['type' => 'object', 'required' => ['name'], 'properties' => [
+                    'name'             => ['type' => 'string', 'description' => 'Category name (max 255 characters)'],
+                    'parent_id'        => ['type' => 'integer', 'description' => 'Parent category ID for a subcategory (optional, 0 or empty = top-level)'],
+                    'description'      => ['type' => 'string', 'description' => 'Short description / meta description (optional)'],
+                    'keywords'         => ['type' => 'string', 'description' => 'Comma-separated SEO keywords (optional)'],
+                    'slug'             => ['type' => 'string', 'description' => 'URL slug (optional, generated from the name)'],
+                    'color'            => ['type' => 'string', 'description' => 'Hex colour like #1e88e5 for top-level categories (optional; subcategories inherit the parent colour)'],
+                    'lang_id'          => ['type' => 'integer', 'description' => 'Language ID (optional; defaults to the parent language or the site default language)'],
+                    'show_on_menu'     => ['type' => 'boolean', 'description' => 'Show in the main menu (default true)'],
+                    'show_on_homepage' => ['type' => 'boolean', 'description' => 'Show as a block on the homepage (default true, top-level only)'],
+                ]],
+            ],
+            [
                 'name'        => 'list_posts',
                 'description' => 'List the most recent posts on the site with id, title, status and URL.',
                 'inputSchema' => ['type' => 'object', 'properties' => [
@@ -137,7 +152,7 @@ class McpController extends BaseController
                     'protocolVersion' => in_array($requested, self::PROTOCOL_VERSIONS, true) ? $requested : self::PROTOCOL_VERSIONS[0],
                     'capabilities'    => ['tools' => ['listChanged' => false]],
                     'serverInfo'      => ['name' => 'website-posts', 'title' => 'Website posts', 'version' => '1.0.0'],
-                    'instructions'    => 'Manage articles on this website. Posts are saved as drafts unless status is "publish". Use list_categories to find category IDs.',
+                    'instructions'    => 'Manage articles on this website. Posts are saved as drafts unless status is "publish". Use list_categories to find category IDs, and create_category to add a category or subcategory when none fits.',
                 ]);
 
             case 'ping':
@@ -161,7 +176,10 @@ class McpController extends BaseController
         try {
             switch ($name) {
                 case 'list_categories':
-                    $data = db_connect()->table('categories')->select('id, name, parent_id, lang_id')->orderBy('lang_id, parent_id, id')->get()->getResultArray();
+                    $data = db_connect()->table('categories')->select('id, name, slug, parent_id, lang_id')->orderBy('lang_id, parent_id, id')->get()->getResultArray();
+                    break;
+                case 'create_category':
+                    $data = $this->createCategory($args);
                     break;
                 case 'list_posts':
                     $data = $service->listPosts((int)($args['limit'] ?? 10), (string)($args['status'] ?? 'all'));
@@ -187,6 +205,119 @@ class McpController extends BaseController
             log_message('error', "[MCP $name] " . $e->getMessage());
             return $this->toolText('Error: ' . $e->getMessage(), true);
         }
+    }
+
+    /**
+     * Create a category or subcategory through the same model/entity path as the admin panel.
+     * Returns the existing category instead of creating a duplicate with the same name/parent/language.
+     */
+    private function createCategory(array $args): array
+    {
+        $name = trim(strip_tags((string)($args['name'] ?? '')));
+        if ($name === '') {
+            throw new \InvalidArgumentException('name is required.');
+        }
+        if (mb_strlen($name) > 255) {
+            throw new \InvalidArgumentException('name must be 255 characters or fewer.');
+        }
+
+        $categoryModel = model('CategoryModel');
+        $db = db_connect();
+
+        $parentId = max(0, (int)($args['parent_id'] ?? 0));
+        $parent = null;
+        if ($parentId > 0) {
+            $parent = $db->table('categories')->where('id', $parentId)->get()->getRow();
+            if (!$parent) {
+                throw new \InvalidArgumentException("Parent category $parentId does not exist. Call list_categories to see valid IDs.");
+            }
+        }
+
+        // Language: explicit > parent's > site default.
+        $langId = (int)($args['lang_id'] ?? 0);
+        if ($langId <= 0) {
+            $langId = $parent ? (int)$parent->lang_id : (int)($this->activeLang->id ?? 1);
+        }
+        if ($parent && (int)$parent->lang_id !== $langId) {
+            throw new \InvalidArgumentException('A subcategory must use the same language as its parent (lang_id ' . (int)$parent->lang_id . ').');
+        }
+        if (!$db->table('languages')->where('id', $langId)->countAllResults()) {
+            throw new \InvalidArgumentException("Language $langId does not exist.");
+        }
+
+        // No duplicates: same name (case-insensitive) under the same parent and language.
+        $existing = $db->table('categories')
+            ->where('parent_id', $parentId)
+            ->where('lang_id', $langId)
+            ->where('LOWER(name)', mb_strtolower($name))
+            ->get()->getRow();
+        if ($existing) {
+            return [
+                'id'        => (int)$existing->id,
+                'name'      => $existing->name,
+                'slug'      => $existing->slug,
+                'parent_id' => (int)$existing->parent_id,
+                'lang_id'   => (int)$existing->lang_id,
+                'existing'  => true,
+            ];
+        }
+
+        $formData = [
+            'name'      => $name,
+            'parent_id' => $parentId,
+            'slug'      => trim(strip_tags((string)($args['slug'] ?? ''))),
+        ];
+
+        $category = new \App\Entities\Category();
+        $category->fill([
+            'lang_id'          => $langId,
+            'name'             => $name,
+            'meta_title'       => mb_substr($name, 0, 255),
+            'description'      => mb_substr(trim(strip_tags((string)($args['description'] ?? ''))), 0, 500),
+            'keywords'         => mb_substr(trim(strip_tags((string)($args['keywords'] ?? ''))), 0, 500),
+            'category_order'   => 0,
+            'show_on_menu'     => array_key_exists('show_on_menu', $args) ? (int)(bool)$args['show_on_menu'] : 1,
+            'show_on_homepage' => $parent ? 0 : (array_key_exists('show_on_homepage', $args) ? (int)(bool)$args['show_on_homepage'] : 1),
+            'is_premium'       => $parent ? (int)($parent->is_premium ?? 0) : 0,
+            'status'           => 1,
+        ]);
+
+        if (!$parent) {
+            $color = trim((string)($args['color'] ?? ''));
+            $category->color = preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#2d65fe';
+        }
+
+        // Same slug / colour / block-type rules as the admin form.
+        $category->handleCategoryForm($formData, $parent);
+
+        // Make the slug unique within the language.
+        $baseSlug = $category->slug;
+        $slug = $baseSlug;
+        for ($i = 2; $db->table('categories')->where('lang_id', $langId)->where('slug', $slug)->countAllResults(); $i++) {
+            $slug = $baseSlug . '-' . $i;
+        }
+        $category->slug = $slug;
+
+        $insertData = $category->toArray();
+        if (!$categoryModel->validate($insertData)) {
+            throw new \InvalidArgumentException(implode(' ', $categoryModel->errors()));
+        }
+
+        $newId = $categoryModel->create($insertData);
+        if (!$newId) {
+            throw new \RuntimeException('Could not create the category.');
+        }
+
+        clearContentCache();
+
+        return [
+            'id'        => (int)$newId,
+            'name'      => $name,
+            'slug'      => $slug,
+            'parent_id' => $parentId,
+            'lang_id'   => $langId,
+            'existing'  => false,
+        ];
     }
 
     private function toolText(string $text, bool $isError = false): array
