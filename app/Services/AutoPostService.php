@@ -188,6 +188,75 @@ class AutoPostService
         ]);
     }
 
+    /**
+     * Create a category the same way the admin panel does (Category entity + CategoryModel::create).
+     * Returns the existing category if one with the same slug already exists in that language.
+     *
+     * @param array $data name (required), description, parent_id, color (#hex), show_on_menu, show_on_homepage
+     */
+    public function createCategory(array $data): array
+    {
+        $name = trim(strip_tags((string)($data['name'] ?? '')));
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 200) {
+            throw new InvalidArgumentException('name is required (2-200 characters).');
+        }
+
+        $langId = (int)self::setting('AUTOPOST_LANG_ID', '1');
+        $categoryModel = model('CategoryModel');
+
+        $parent = null;
+        $parentId = (int)($data['parent_id'] ?? 0);
+        if ($parentId > 0) {
+            $parent = $categoryModel->find($parentId);
+            if (!$parent) {
+                throw new InvalidArgumentException('parent_id does not exist.');
+            }
+        }
+
+        $color = (string)($data['color'] ?? '#2d65fe');
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
+            $color = '#2d65fe';
+        }
+
+        $formData = [
+            'lang_id'          => $langId,
+            'name'             => $name,
+            'description'      => mb_substr(trim(strip_tags((string)($data['description'] ?? ''))), 0, 500),
+            'meta_title'       => $name,
+            'parent_id'        => $parentId,
+            'color'            => $color,
+            'show_on_menu'     => isset($data['show_on_menu']) ? (int)(bool)$data['show_on_menu'] : 1,
+            'show_on_homepage' => isset($data['show_on_homepage']) ? (int)(bool)$data['show_on_homepage'] : 1,
+            'category_order'   => 0,
+            'status'           => 1,
+        ];
+
+        $category = new \App\Entities\Category();
+        $category->fill($formData);
+        $category->handleCategoryForm($formData, $parent);
+        $insertData = $category->toArray();
+
+        $existing = $categoryModel->findBySlug((string)$insertData['slug'], $langId);
+        if ($existing) {
+            return ['id' => (int)$existing->id, 'name' => $existing->name, 'created' => false, 'note' => 'A category with this name already exists.'];
+        }
+
+        if (!$categoryModel->validate($insertData)) {
+            throw new InvalidArgumentException(implode(' ', (array)$categoryModel->errors()));
+        }
+
+        $id = $categoryModel->create($insertData);
+        if (!$id) {
+            throw new Exception('Could not create the category.');
+        }
+
+        if (function_exists('clearContentCache')) {
+            clearContentCache();
+        }
+
+        return ['id' => (int)$id, 'name' => $name, 'created' => true];
+    }
+
     /** Recent posts, newest first. $status: all | draft | publish */
     public function listPosts(int $limit = 10, string $status = 'all'): array
     {

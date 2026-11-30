@@ -29,6 +29,17 @@ class McpController extends BaseController
                 'inputSchema' => ['type' => 'object', 'properties' => new \stdClass()],
             ],
             [
+                'name'        => 'create_category',
+                'description' => 'Create a new category on the website (or return the existing one with the same name). Returns its id for use in create_post.',
+                'inputSchema' => ['type' => 'object', 'required' => ['name'], 'properties' => [
+                    'name'         => ['type' => 'string', 'description' => 'Category name'],
+                    'description'  => ['type' => 'string', 'description' => 'Short description (optional)'],
+                    'parent_id'    => ['type' => 'integer', 'description' => 'Parent category id to make a subcategory (optional)'],
+                    'color'        => ['type' => 'string', 'description' => 'Hex colour like #2d65fe (optional)'],
+                    'show_on_menu' => ['type' => 'boolean', 'description' => 'Show in the site menu (default true)'],
+                ]],
+            ],
+            [
                 'name'        => 'list_posts',
                 'description' => 'List the most recent posts on the site with id, title, status and URL.',
                 'inputSchema' => ['type' => 'object', 'properties' => [
@@ -162,6 +173,9 @@ class McpController extends BaseController
             switch ($name) {
                 case 'list_categories':
                     $data = db_connect()->table('categories')->select('id, name, parent_id, lang_id')->orderBy('lang_id, parent_id, id')->get()->getResultArray();
+                    break;
+                case 'create_category':
+                    $data = $service->createCategory($args);
                     break;
                 case 'list_posts':
                     $data = $service->listPosts((int)($args['limit'] ?? 10), (string)($args['status'] ?? 'all'));
