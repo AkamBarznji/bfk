@@ -456,6 +456,33 @@ $aiProvider = $config->ai_writer->provider ?? 'chatgpt';
                         </div>
                     </div>
 
+                    <div class="separator my-8"></div>
+                    <h4 class="mb-2">Grok / Claude connector</h4>
+                    <div class="text-muted fs-7 mb-5">Add this URL as a custom connector in grok.com/connectors or Claude (Settings &rarr; Connectors) to write and publish posts from the chat. Keep it private.</div>
+                    <?php $connectorToken = (string)($aiConfig->connector_token ?? ''); ?>
+                    <?php if (strlen($connectorToken) >= 24): ?>
+                        <div class="mb-4">
+                            <label class="form-label">Connector URL</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="connector_url" value="<?= esc(base_url('mcp/' . $connectorToken)); ?>" readonly>
+                                <button type="button" class="btn btn-light-primary" onclick="navigator.clipboard.writeText(document.getElementById('connector_url').value);this.innerText='Copied';">Copy</button>
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label">API token (for the API Key / Bearer field)</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="connector_token" value="<?= esc($connectorToken); ?>" readonly>
+                                <button type="button" class="btn btn-light-primary" onclick="navigator.clipboard.writeText(document.getElementById('connector_token').value);this.innerText='Copied';">Copy</button>
+                            </div>
+                        </div>
+                        <div class="form-check mb-8">
+                            <input class="form-check-input" type="checkbox" name="regenerate_connector_token" value="1" id="regenerate_connector_token">
+                            <label class="form-check-label" for="regenerate_connector_token">Generate a new token on save (the old URL stops working)</label>
+                        </div>
+                    <?php else: ?>
+                        <div class="alert alert-info mb-8">Click <strong>Save Changes</strong> to create the connector URL.</div>
+                    <?php endif; ?>
+
                     <div class="d-flex justify-content-end gap-2">
                         <button type="submit" class="btn btn-primary" data-kt-indicator="off">
                             <span class="indicator-label"><?= trans("save_changes"); ?></span>

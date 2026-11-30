@@ -40,11 +40,24 @@ class AutoPostService
         $this->postModel = model('PostModel');
     }
 
-    /** Read a setting from the server environment. */
+    /**
+     * Read a setting from the server environment (.env). The API token falls back to the
+     * connector token created in Admin > Content Settings > AI Writer, so no file editing is needed.
+     */
     public static function setting(string $key, string $default = ''): string
     {
         $value = env($key);
-        return ($value === null || $value === false || $value === '') ? $default : trim((string)$value);
+        if ($value !== null && $value !== false && trim((string)$value) !== '') {
+            return trim((string)$value);
+        }
+
+        if ($key === 'AUTOPOST_API_TOKEN') {
+            $config = getContextValue('config');
+            $token = (string)($config->ai_writer->connector_token ?? '');
+            return $token !== '' ? $token : $default;
+        }
+
+        return $default;
     }
 
     /**
@@ -68,6 +81,11 @@ class AutoPostService
         }
 
         $categoryId = (int)($data['category_id'] ?? self::setting('AUTOPOST_CATEGORY_ID', '0'));
+        if ($categoryId <= 0) {
+            // No category given or configured: use the site's first category.
+            $first = db_connect()->table('categories')->select('id')->orderBy('id', 'ASC')->limit(1)->get()->getRow();
+            $categoryId = $first ? (int)$first->id : 0;
+        }
         if ($categoryId <= 0 || !db_connect()->table('categories')->where('id', $categoryId)->countAllResults()) {
             throw new InvalidArgumentException('A valid category_id is required. Use GET /api/categories to list them.');
         }

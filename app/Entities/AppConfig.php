@@ -196,6 +196,14 @@ class AppConfig extends Entity
      */
     public function handleAiWriterSettings(array $formData): void
     {
+        // Connector token for the posting API / MCP connector (Grok, Claude).
+        // Kept across saves; created on first save or when "regenerate" is ticked.
+        $current = $this->ai_writer;
+        $oldToken = is_object($current) ? (string)($current->connector_token ?? '') : (is_array($current) ? (string)($current['connector_token'] ?? '') : '');
+        $connectorToken = (!empty($formData['regenerate_connector_token']) || strlen($oldToken) < 24)
+            ? bin2hex(random_bytes(24))
+            : $oldToken;
+
         $data = [
             'status'          => $formData['status'] ?? false,
             'provider'        => $formData['provider'] ?? 'chatgpt',
@@ -207,6 +215,7 @@ class AppConfig extends Entity
             'gemini_model'    => $formData['gemini_model'] ?? 'gemini-3-pro-preview',
             'grok_model'      => $formData['grok_model'] ?? 'grok-4.7',
             'claude_model'    => $formData['claude_model'] ?? 'claude-opus-5-5',
+            'connector_token' => $connectorToken,
         ];
 
         $this->ai_writer = $data;
